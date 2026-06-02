@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Products{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>🚀 WooCommerce AI Generator</h1>
+    <p>Enter product URLs and SEO keywords to generate optimized descriptions</p>
+    
+    <form method="POST" action="/process">
+        <div style="margin-bottom: 20px;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">🔗 Product URLs (one per line)</label>
+            <textarea name="urls" rows="6" placeholder="https://example.com/product-1&#10;https://example.com/product-2&#10;https://example.com/product-3" style="width:100%; padding:12px; border:2px solid #e0e0e0; border-radius:10px; font-family:monospace;"></textarea>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">🔑 SEO Keywords (optional)</label>
+            <textarea name="keywords" rows="3" placeholder="organic, natural, eco-friendly, sustainable, handmade&#10;or one keyword per line" style="width:100%; padding:12px; border:2px solid #e0e0e0; border-radius:10px; font-family:monospace;"></textarea>
+            <div style="font-size:12px; color:#666; margin-top:5px;">Keywords will be used to optimize product descriptions for search engines</div>
+        </div>
+        
+        <button type="submit">✨ Generate Products</button>
+    </form>
+</div>
+{% endblock %}

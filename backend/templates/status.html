@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Batch Status{% endblock %}
+
+{% block content %}
+<div class="status-container">
+    <div class="status-header">
+        <h1>Batch #<span id="batchId">{{ batch_id }}</span></h1>
+        <button onclick="exportCSV()" class="btn-export">📥 Export CSV</button>
+    </div>
+    
+    <div class="progress-section">
+        <div class="progress-bar">
+            <div id="progressFill" class="progress-fill">0%</div>
+        </div>
+    </div>
+    
+    <div class="table-wrapper">
+        <div id="productsTable"></div>
+    </div>
+</div>
+
+<style>
+    * { box-sizing: border-box; }
+    body { overflow: hidden; }
+    .main-container { padding: 0 !important; height: 100vh; display: flex; flex-direction: column; }
+    .status-container { display: flex; flex-direction: column; height: calc(100vh - 60px); padding: 20px; background: #f5f5f5; }
+    .status-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-shrink: 0; }
+    .status-header h1 { margin: 0; font-size: 24px; }
+    .btn-export { background: #28a745; color: white; border: none; padding: 8px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
+    .btn-export:hover { background: #218838; }
+    .progress-section { flex-shrink: 0; margin-bottom: 15px; }
+    .progress-bar { background: #e0e0e0; border-radius: 10px; overflow: hidden; height: 30px; }
+    .progress-fill { background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); width: 0%; height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold; transition: width 0.3s; }
+    .table-wrapper { flex: 1; overflow: auto; position: relative; border: 1px solid #ddd; border-radius: 10px; background: white; isolation: isolate; }
+    .products-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; position: relative; }
+    .products-table th, .products-table td { padding: 8px 10px; border-bottom: 1px solid #ddd; border-right: 1px solid #ddd; vertical-align: top; position: relative; background-color: white; background-clip: padding-box; }
+    .products-table th { background: #f8f9fa; font-weight: 600; position: sticky; top: 0; z-index: 20; border-top: 1px solid #ddd; }
+    .products-table th:first-child, .products-table td:first-child { position: sticky !important; left: 0 !important; background-color: #ffffff !important; z-index: 100 !important; border-right: 2px solid #bbb !important; }
+    .products-table th:first-child { background-color: #e8e8e8 !important; z-index: 101 !important; border-left: 1px solid #ddd; }
+    .products-table th:last-child, .products-table td:last-child { border-right: none; }
+    .products-table tr:hover td:first-child { background-color: #ebebeb !important; }
+    input, textarea, select { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 4px; font-family: inherit; font-size: 12px; }
+    textarea { resize: vertical; min-height: 50px; }
+    .saved-indicator { position: absolute; top: 2px; right: 5px; background: #28a745; color: white; font-size: 9px; padding: 2px 5px; border-radius: 10px; display: none; z-index: 15; }
+    .checkbox-cell { text-align: center; }
+    .checkbox-cell input { width: 20px; height: 20px; cursor: pointer; }
+    .loading-row td { text-align: center; padding: 40px; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const batchId = {{ batch_id }};
+    let fieldColumns = [];      // Column names from user settings
+    let allProducts = [];       // All products data
+    
+    // Fetch field configuration from user settings
+    async function fetchFieldConfig() {
+        const response = await fetch('/api/fields');
+        const fields = await response.json();
+        // Return only column names in the correct order
+        return fields.map(f => f.column_name);
+    }
+    
+    // Fetch batch status
+    function fetchStatus() {
+        fetch(`/api/batch/${batchId}/status`)
+            .then(res => res.json())
+            .then(data => {
+                const percent = (data.processed / data.total * 100).toFixed(0);
+                document.getElementById('progressFill').style.width = percent + '%';
+                document.getElementById('progressFill').innerHTML = percent + '%';
+                if (data.status === 'completed') {
+                    loadProducts();
+                } else {
+                    setTimeout(fetchStatus, 2000);
+                }
+            });
+    }
+    
+    // Load products and render table
+    async function loadProducts() {
+        try {
+            const [fields, products] = await Promise.all([
+                fetchFieldConfig(),
+                fetch(`/api/batch/${batchId}/products`).then(res => res.json())
+            ]);
+            
+            fieldColumns = fields;
+            allProducts = products;
+            
+            if (!allProducts || allProducts.length === 0) {
+                document.getElementById('productsTable').innerHTML = '<p style="padding:20px;">No products found</p>';
+                return;
+            }
+            
+            renderTable();
+        } catch (err) {
+            console.error('Error loading products:', err);
+            document.getElementById('productsTable').innerHTML = '<p style="padding:20px;">Error loading products</p>';
+        }
+    }
+    
+    // Render dynamic table with all fields
+    function renderTable() {
+        let html = '<table class="products-table"><thead><tr>';
+        
+        // Headers from field configuration
+        for (const col of fieldColumns) {
+            html += `<th style="min-width:120px;">${escapeHtml(col)}</th>`;
+        }
+        html += '</tr></thead><tbody>';
+        
+        // Rows
+        for (const product of allProducts) {
+            html += '<tr>';
+            for (const col of fieldColumns) {
+                let value = product[col];
+                const fieldId = `field_${product.product_id}_${col.replace(/[^a-zA-Z0-9]/g, '_')}`;
+                
+                // Determine input type based on field name
+                const isCheckbox = ['Published', 'Is_featured', 'Sold_individually', 'Allow_customer_reviews', 'In_stock'].includes(col);
+                const isTextarea = ['Description', 'ai_description', 'Short description', 'ai_short_description', 'Purchase_note', 'ai_meta_description'].includes(col);
+                const isSelect = ['Type', 'Tax_status', 'Backorders_allowed', 'Visibility_in_catalog'].includes(col);
+                
+                // Format value for display
+                let displayValue = (value === null || value === undefined) ? '' : String(value);
+                
+                html += '<td style="position: relative;">';
+                
+                if (isCheckbox) {
+                    const checked = value == 1 || value === true;
+                    html += `<input type="checkbox" ${checked ? 'checked' : ''} onchange="updateField(${product.product_id}, '${col}', this.checked ? 1 : 0, '${fieldId}')">`;
+                } else if (isSelect && col === 'Type') {
+                    html += `<select onchange="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">
+                        <option value="simple" ${value === 'simple' ? 'selected' : ''}>simple</option>
+                        <option value="variable" ${value === 'variable' ? 'selected' : ''}>variable</option>
+                        <option value="external" ${value === 'external' ? 'selected' : ''}>external</option>
+                        <option value="grouped" ${value === 'grouped' ? 'selected' : ''}>grouped</option>
+                    </select>`;
+                } else if (isSelect && col === 'Tax_status') {
+                    html += `<select onchange="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">
+                        <option value="taxable" ${value === 'taxable' ? 'selected' : ''}>taxable</option>
+                        <option value="shipping" ${value === 'shipping' ? 'selected' : ''}>shipping</option>
+                        <option value="none" ${value === 'none' ? 'selected' : ''}>none</option>
+                    </select>`;
+                } else if (isSelect && col === 'Backorders_allowed') {
+                    html += `<select onchange="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">
+                        <option value="no" ${value === 'no' ? 'selected' : ''}>no</option>
+                        <option value="yes" ${value === 'yes' ? 'selected' : ''}>yes</option>
+                        <option value="notify" ${value === 'notify' ? 'selected' : ''}>notify</option>
+                    </select>`;
+                } else if (isSelect && col === 'Visibility_in_catalog') {
+                    html += `<select onchange="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">
+                        <option value="visible" ${value === 'visible' ? 'selected' : ''}>visible</option>
+                        <option value="catalog" ${value === 'catalog' ? 'selected' : ''}>catalog</option>
+                        <option value="search" ${value === 'search' ? 'selected' : ''}>search</option>
+                        <option value="hidden" ${value === 'hidden' ? 'selected' : ''}>hidden</option>
+                    </select>`;
+                } else if (isTextarea) {
+                    html += `<textarea rows="2" onblur="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">${escapeHtml(displayValue)}</textarea>`;
+                } else {
+                    // Check if numeric field
+                    const isNumeric = ['Regular_price', 'Sale_price', 'Stock', 'Weight_kg', 'Length_cm', 'Width_cm', 'Height_cm', 'Position'].includes(col);
+                    const inputType = isNumeric ? 'number' : 'text';
+                    const step = isNumeric ? 'step="0.01"' : '';
+                    html += `<input type="${inputType}" ${step} value="${escapeHtml(displayValue)}" onblur="updateField(${product.product_id}, '${col}', this.value, '${fieldId}')">`;
+                }
+                
+                html += `<span id="${fieldId}" class="saved-indicator">✓</span>`;
+                html += '</td>';
+            }
+            html += '</tr>';
+        }
+        
+        html += '</tbody></table>';
+        document.getElementById('productsTable').innerHTML = html;
+    }
+    
+    // Update field via API
+    async function updateField(productId, field, value, indicatorId) {
+        // Convert empty string to null for numeric fields
+        const numericFields = ['Regular_price', 'Sale_price', 'Stock', 'Low_stock_amount', 
+                               'Weight_kg', 'Length_cm', 'Width_cm', 'Height_cm', 
+                               'Position', 'Download_limit', 'Download_expiry_days'];
+        
+        if (numericFields.includes(field) && value === '') {
+            value = null;
+        } else if (numericFields.includes(field) && value) {
+            value = parseFloat(value);
+        }
+        
+        const data = { [field]: value };
+        
+        try {
+            const response = await fetch(`/api/product/${productId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            
+            if (result.success) {
+                const indicator = document.getElementById(indicatorId);
+                if (indicator) {
+                    indicator.style.display = 'block';
+                    setTimeout(() => { indicator.style.display = 'none'; }, 1000);
+                }
+            }
+        } catch (err) {
+            console.error('Update error:', err);
+        }
+    }
+    
+    // Export CSV
+    function exportCSV() {
+        window.location.href = `/api/batch/${batchId}/export`;
+    }
+    
+    // Helper: escape HTML
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str).replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+    
+    // Start
+    fetchStatus();
+</script>
+{% endblock %}

@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}Fields & Prompts - WooCSV{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1200px; margin: 0 auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <h1>⚙️ Fields & Prompts</h1>
+        <a href="/settings" class="btn" style="background: #6c757d; color: white;">← Back to Settings</a>
+    </div>
+    
+    <p style="color: #666; margin-bottom: 20px;">
+        Customize which columns appear in your CSV export, their order, and what AI generates for each field.
+    </p>
+    
+    <!-- Таблица -->
+    <div style="background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+        <div style="display: grid; grid-template-columns: 50px 1.5fr 1.5fr 80px; background: #f8f9fa; padding: 15px 20px; font-weight: bold; border-bottom: 2px solid #e0e0e0;">
+            <div>Drag</div>
+            <div>Column name</div>
+            <div>AI instruction</div>
+            <div>Status</div>
+        </div>
+        <div id="fields-container"></div>
+    </div>
+    
+    <!-- Кнопки -->
+    <div style="margin-top: 30px; display: flex; gap: 15px;">
+        <button id="add-field-btn" class="btn" style="background: #667eea; color: white;">+ Add column</button>
+        <button id="save-order-btn" class="btn" style="background: #28a745; color: white;">💾 Save order</button>
+    </div>
+    <div id="save-message" style="margin-top: 10px; color: green; display: none;">✓ Order saved!</div>
+</div>
+
+<!-- Модалка для добавления поля -->
+<div id="add-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
+    <div style="background: white; border-radius: 20px; padding: 30px; max-width: 500px; width: 90%;">
+        <h3>Add custom column</h3>
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Column name</label>
+            <input type="text" id="new-column-name" class="form-control" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px;" placeholder="e.g., _yoast_wpseo_title">
+        </div>
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold;">AI instruction (prompt)</label>
+            <textarea id="new-prompt" rows="4" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px;" placeholder="What should AI generate for this field?"></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button id="modal-cancel" class="btn" style="background: #6c757d; color: white;">Cancel</button>
+            <button id="modal-save" class="btn" style="background: #28a745; color: white;">Add</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка для редактирования промпта -->
+<div id="prompt-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
+    <div style="background: white; border-radius: 20px; padding: 30px; max-width: 500px; width: 90%;">
+        <h3>Edit AI instruction</h3>
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Prompt for: <span id="prompt-field-name"></span></label>
+            <textarea id="edit-prompt" rows="6" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px;"></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button id="prompt-cancel" class="btn" style="background: #6c757d; color: white;">Cancel</button>
+            <button id="prompt-save" class="btn" style="background: #28a745; color: white;">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentFields = [];
+let currentEditFieldId = null;
+
+// Load fields from server
+async function loadFields() {
+    const response = await fetch('/api/fields');
+    currentFields = await response.json();
+    renderFields();
+}
+
+// Render fields table
+function renderFields() {
+    const container = document.getElementById('fields-container');
+    container.innerHTML = '';
+    
+    currentFields.forEach(field => {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.setAttribute('data-id', field.id);
+        row.style.display = 'grid';
+        row.style.gridTemplateColumns = '50px 1.5fr 1.5fr 80px';
+        row.style.alignItems = 'center';
+        row.style.padding = '12px 20px';
+        row.style.borderBottom = '1px solid #e0e0e0';
+        row.style.background = 'white';
+        
+        // Drag handle
+        const dragHandle = document.createElement('div');
+        dragHandle.innerHTML = '⋮⋮';
+        dragHandle.style.cursor = 'grab';
+        dragHandle.style.fontSize = '20px';
+        dragHandle.style.color = '#999';
+        dragHandle.style.textAlign = 'center';
+        
+        // Column name
+        const colNameDiv = document.createElement('div');
+        if (field.is_basic) {
+            colNameDiv.innerHTML = `<strong>${escapeHtml(field.column_name)}</strong>`;
+            colNameDiv.style.color = '#333';
+        } else {
+            colNameDiv.innerHTML = `<span class="editable-col" data-id="${field.id}" data-value="${escapeHtml(field.column_name)}" style="cursor:pointer; color:#667eea;">✏️ ${escapeHtml(field.column_name)}</span>`;
+        }
+        
+        // AI instruction button
+        const aiDiv = document.createElement('div');
+        const shortPrompt = field.prompt ? (field.prompt.length > 50 ? field.prompt.substring(0, 50) + '...' : field.prompt) : 'Click to add prompt';
+        aiDiv.innerHTML = `<button class="edit-prompt-btn" data-id="${field.id}" data-name="${escapeHtml(field.column_name)}" data-prompt="${escapeHtml(field.prompt || '')}" style="background: none; border: 1px solid #ddd; padding: 5px 12px; border-radius: 20px; cursor: pointer; color: #667eea; font-size: 13px;">✏️ Edit prompt</button>`;
+        
+        // Status (Basic 🔒 or Delete 🗑️)
+        const statusDiv = document.createElement('div');
+        if (field.is_basic) {
+            statusDiv.innerHTML = '🔒 Basic';
+            statusDiv.style.fontSize = '12px';
+            statusDiv.style.color = '#999';
+        } else {
+            const deleteBtn = document.createElement('button');
+            deleteBtn.innerHTML = '🗑️';
+            deleteBtn.style.background = 'none';
+            deleteBtn.style.border = 'none';
+            deleteBtn.style.cursor = 'pointer';
+            deleteBtn.style.fontSize = '18px';
+            deleteBtn.style.color = '#dc3545';
+            deleteBtn.onclick = () => deleteField(field.id);
+            statusDiv.appendChild(deleteBtn);
+        }
+        
+        row.appendChild(dragHandle);
+        row.appendChild(colNameDiv);
+        row.appendChild(aiDiv);
+        row.appendChild(statusDiv);
+        
+        container.appendChild(row);
+    });
+    
+    // Attach inline edit listeners (only for custom fields)
+    document.querySelectorAll('.editable-col').forEach(el => {
+        el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            inlineEditColumn(parseInt(el.dataset.id), el);
+        });
+    });
+    
+    // Attach prompt edit listeners
+    document.querySelectorAll('.edit-prompt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = parseInt(btn.dataset.id);
+            const name = btn.dataset.name;
+            const prompt = btn.dataset.prompt;
+            openPromptModal(id, name, prompt);
+        });
+    });
+}
+
+// Inline edit for column name
+function inlineEditColumn(fieldId, element) {
+    const field = currentFields.find(f => f.id === fieldId);
+    if (!field || field.is_basic) return;
+    
+    const currentName = field.column_name;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = currentName;
+    input.style.width = '90%';
+    input.style.padding = '5px 8px';
+    input.style.border = '2px solid #667eea';
+    input.style.borderRadius = '6px';
+    
+    const parent = element.parentElement;
+    const originalHtml = parent.innerHTML;
+    parent.innerHTML = '';
+    parent.appendChild(input);
+    input.focus();
+    
+    const saveInline = async () => {
+        const newName = input.value.trim();
+        if (newName && newName !== currentName) {
+            // Check uniqueness
+            if (currentFields.some(f => f.column_name === newName && f.id !== fieldId)) {
+                showTemporaryMessage(parent, '⚠️ Name exists!', '#dc3545');
+                parent.innerHTML = originalHtml;
+                return;
+            }
+            
+            const response = await fetch(`/api/fields/${fieldId}`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({column_name: newName})
+            });
+            
+            if (response.ok) {
+                field.column_name = newName;
+                parent.innerHTML = `<span class="editable-col" data-id="${fieldId}" style="cursor:pointer; color:#667eea;">✏️ ${escapeHtml(newName)}</span>`;
+                showTemporaryCheckmark(parent);
+                // Reattach listener
+                parent.querySelector('.editable-col')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    inlineEditColumn(fieldId, e.target);
+                });
+            } else {
+                const error = await response.json();
+                showTemporaryMessage(parent, error.error || 'Error', '#dc3545');
+                parent.innerHTML = originalHtml;
+            }
+        } else {
+            parent.innerHTML = originalHtml;
+        }
+    };
+    
+    input.addEventListener('blur', saveInline);
+    input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveInline();
+        }
+    });
+}
+
+// Open prompt edit modal
+function openPromptModal(fieldId, columnName, currentPrompt) {
+    currentEditFieldId = fieldId;
+    document.getElementById('prompt-field-name').innerText = columnName;
+    document.getElementById('edit-prompt').value = currentPrompt || '';
+    document.getElementById('prompt-modal').style.display = 'flex';
+}
+
+// Save prompt
+document.getElementById('prompt-save').addEventListener('click', async () => {
+    const newPrompt = document.getElementById('edit-prompt').value;
+    
+    const response = await fetch(`/api/fields/${currentEditFieldId}`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({prompt: newPrompt})
+    });
+    
+    if (response.ok) {
+        document.getElementById('prompt-modal').style.display = 'none';
+        loadFields(); // Reload to update button text
+        showGlobalMessage('✓ Prompt saved!', '#28a745');
+    } else {
+        const error = await response.json();
+        alert(error.error || 'Error saving prompt');
+    }
+});
+
+document.getElementById('prompt-cancel').addEventListener('click', () => {
+    document.getElementById('prompt-modal').style.display = 'none';
+});
+
+// Delete custom field
+async function deleteField(fieldId) {
+    if (!confirm('Delete this column? This action cannot be undone.')) return;
+    
+    const response = await fetch(`/api/fields/${fieldId}`, {method: 'DELETE'});
+    if (response.ok) {
+        loadFields();
+        showGlobalMessage('✓ Column deleted!', '#28a745');
+    } else {
+        const error = await response.json();
+        alert(error.error || 'Error deleting field');
+    }
+}
+
+// Add new custom field
+document.getElementById('add-field-btn').addEventListener('click', () => {
+    document.getElementById('new-column-name').value = '';
+    document.getElementById('new-prompt').value = '';
+    document.getElementById('add-modal').style.display = 'flex';
+});
+
+document.getElementById('modal-save').addEventListener('click', async () => {
+    const columnName = document.getElementById('new-column-name').value.trim();
+    const prompt = document.getElementById('new-prompt').value.trim();
+    
+    if (!columnName) {
+        alert('Column name is required');
+        return;
+    }
+    
+    const response = await fetch('/api/fields', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({column_name: columnName, prompt: prompt})
+    });
+    
+    if (response.ok) {
+        document.getElementById('add-modal').style.display = 'none';
+        loadFields();
+        showGlobalMessage(`✓ Column "${columnName}" added!`, '#28a745');
+    } else {
+        const error = await response.json();
+        alert(error.error || 'Error adding column');
+    }
+});
+
+document.getElementById('modal-cancel').addEventListener('click', () => {
+    document.getElementById('add-modal').style.display = 'none';
+});
+
+// Save order
+let sortableInstance = null;
+
+document.getElementById('save-order-btn').addEventListener('click', async () => {
+    const rows = document.querySelectorAll('.field-row');
+    const order = [];
+    rows.forEach(row => {
+        order.push(parseInt(row.dataset.id));
+    });
+    
+    const response = await fetch('/api/fields/reorder', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({order: order})
+    });
+    
+    if (response.ok) {
+        const msg = document.getElementById('save-message');
+        msg.style.display = 'block';
+        setTimeout(() => msg.style.display = 'none', 2000);
+    }
+});
+
+// Helper functions
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+    });
+}
+
+function showTemporaryCheckmark(element) {
+    const originalBg = element.style.backgroundColor;
+    element.style.backgroundColor = '#d4edda';
+    const checkmark = document.createElement('span');
+    checkmark.innerHTML = ' ✓';
+    checkmark.style.color = '#28a745';
+    checkmark.style.fontWeight = 'bold';
+    element.appendChild(checkmark);
+    setTimeout(() => {
+        element.style.backgroundColor = originalBg;
+        if (element.lastChild === checkmark) {
+            element.removeChild(checkmark);
+        }
+    }, 1500);
+}
+
+function showTemporaryMessage(element, message, color) {
+    const originalHtml = element.innerHTML;
+    element.innerHTML = `<span style="color: ${color};">${message}</span>`;
+    setTimeout(() => {
+        element.innerHTML = originalHtml;
+    }, 2000);
+}
+
+function showGlobalMessage(message, color) {
+    let msgDiv = document.getElementById('global-message');
+    if (!msgDiv) {
+        msgDiv = document.createElement('div');
+        msgDiv.id = 'global-message';
+        msgDiv.style.position = 'fixed';
+        msgDiv.style.bottom = '20px';
+        msgDiv.style.right = '20px';
+        msgDiv.style.padding = '12px 20px';
+        msgDiv.style.borderRadius = '8px';
+        msgDiv.style.color = 'white';
+        msgDiv.style.zIndex = '9999';
+        document.body.appendChild(msgDiv);
+    }
+    msgDiv.style.backgroundColor = color;
+    msgDiv.innerHTML = message;
+    msgDiv.style.display = 'block';
+    setTimeout(() => {
+        msgDiv.style.display = 'none';
+    }, 2000);
+}
+
+// Initialize SortableJS
+const script = document.createElement('script');
+script.src = 'https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js';
+script.onload = () => {
+    loadFields();
+    const container = document.getElementById('fields-container');
+    sortableInstance = new Sortable(container, {
+        handle: '.field-row div:first-child',
+        animation: 150,
+    });
+};
+document.head.appendChild(script);
+</script>
+
+<style>
+.field-row:hover {
+    background: #f8f9fa !important;
+}
+.form-control:focus {
+    outline: none;
+    border-color: #667eea;
+}
+</style>
+{% endblock %}

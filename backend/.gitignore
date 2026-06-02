@@ -1,0 +1,16 @@
+# Secrets and environment
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+venv/
+env/
+ENV/
+.env
+.env.bak

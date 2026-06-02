@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Products{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>🚀 WooCommerce AI Generator</h1>
+    <p>Enter product URLs and SEO keywords (optional)</p>
+    
+    <form method="POST" action="/process" id="productsForm">
+        <div style="margin-bottom: 20px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+                <div style="font-weight: 600; color: #333;">🔗 Product URL</div>
+                <div style="font-weight: 600; color: #333;">🔑 SEO Keywords (optional)</div>
+            </div>
+            
+            <div id="products-container">
+                <div class="product-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+                    <input type="text" name="urls" class="url-input" placeholder="https://example.com/product-1" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+                    <input type="text" name="keywords" class="keywords-input" placeholder="organic, natural, eco-friendly" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+                </div>
+            </div>
+            
+            <button type="button" onclick="addRow()" style="background: #6c757d; margin-top: 10px; padding: 8px 16px; width: auto;">+ Add product</button>
+        </div>
+        
+        <button type="submit">✨ Generate Products</button>
+    </form>
+</div>
+
+<script>
+    function addRow() {
+        const container = document.getElementById('products-container');
+        const newRow = document.createElement('div');
+        newRow.className = 'product-row';
+        newRow.style.display = 'grid';
+        newRow.style.gridTemplateColumns = '1fr 1fr';
+        newRow.style.gap = '15px';
+        newRow.style.marginBottom = '10px';
+        newRow.innerHTML = `
+            <input type="text" name="urls" class="url-input" placeholder="https://example.com/product" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+            <input type="text" name="keywords" class="keywords-input" placeholder="keyword1, keyword2" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+        `;
+        container.appendChild(newRow);
+    }
+</script>
+{% endblock %}

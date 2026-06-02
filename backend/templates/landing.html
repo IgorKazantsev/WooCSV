@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}WooCSV - AI Product Generator for WooCommerce{% endblock %}
+
+{% block content %}
+
+<!-- HERO SECTION -->
+<section style="text-align: center; padding: 80px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px; margin-bottom: 50px; color: white;">
+    <h1 style="font-size: 48px; margin-bottom: 20px;">Generate WooCommerce Products<br>with AI in 4 minutes</h1>
+    <p style="font-size: 20px; margin-bottom: 30px; opacity: 0.95;">Paste product links — get SEO-optimized descriptions,<br>categories and CSV ready for WooCommerce import</p>
+    <a href="/register" style="display: inline-block; background: white; color: #667eea; padding: 15px 30px; border-radius: 50px; text-decoration: none; font-weight: bold; font-size: 18px;">🚀 Try for Free →</a>
+</section>
+
+<!-- SECTION "HOW IT WORKS" -->
+<section style="max-width: 1200px; margin: 0 auto 60px;">
+    <h2 style="text-align: center; margin-bottom: 40px;">How It Works</h2>
+    <div style="display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;">
+        <div style="flex: 1; min-width: 200px; text-align: center; padding: 30px; background: white; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.05);">
+            <div style="font-size: 48px;">📝</div>
+            <h3 style="margin: 15px 0;">1. Paste Links</h3>
+            <p style="color: #666;">Copy product URLs from your supplier's website</p>
+        </div>
+        <div style="flex: 1; min-width: 200px; text-align: center; padding: 30px; background: white; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.05);">
+            <div style="font-size: 48px;">🤖</div>
+            <h3 style="margin: 15px 0;">2. AI Generates</h3>
+            <p style="color: #666;">Data parsing and SEO-optimized content creation</p>
+        </div>
+        <div style="flex: 1; min-width: 200px; text-align: center; padding: 30px; background: white; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.05);">
+            <div style="font-size: 48px;">📥</div>
+            <h3 style="margin: 15px 0;">3. Export to CSV</h3>
+            <p style="color: #666;">Download CSV and import to WooCommerce</p>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION "FEATURES" -->
+<section style="background: #f8f9fa; padding: 60px 20px; margin-bottom: 60px;">
+    <div style="max-width: 1200px; margin: 0 auto;">
+        <h2 style="text-align: center; margin-bottom: 40px;">Platform Features</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px;">
+            <div style="background: white; padding: 25px; border-radius: 15px;">
+                <h3>📦 Bulk Processing</h3>
+                <p style="color: #666;">Up to 100 products at once. Save hours of manual work.</p>
+            </div>
+            <div style="background: white; padding: 25px; border-radius: 15px;">
+                <h3>🌍 15+ Languages</h3>
+                <p style="color: #666;">Generate descriptions in any language, including Estonian and Russian.</p>
+            </div>
+            <div style="background: white; padding: 25px; border-radius: 15px;">
+                <h3>🏷️ Auto Categories & Tags</h3>
+                <p style="color: #666;">AI automatically selects relevant categories and keywords.</p>
+            </div>
+            <div style="background: white; padding: 25px; border-radius: 15px;">
+                <h3>✏️ Edit Before Export</h3>
+                <p style="color: #666;">Review and edit any field before exporting to CSV.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION "PRICING" -->
+<section style="max-width: 1200px; margin: 0 auto 60px;">
+    <h2 style="text-align: center; margin-bottom: 40px;">Choose Your Plan</h2>
+    <div style="display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;">
+        
+        <div style="flex: 1; min-width: 250px; background: white; border-radius: 20px; padding: 30px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+            <h3>Free</h3>
+            <p style="font-size: 36px; font-weight: bold; margin: 20px 0;">0€<span style="font-size: 16px;">/mo</span></p>
+            <ul style="list-style: none; text-align: left; margin: 20px 0; color: #666;">
+                <li>✓ 10 products/month</li>
+                <li>✓ Basic AI generation</li>
+                <li>✓ CSV export</li>
+                <li style="opacity: 0.5;">✗ Priority support</li>
+            </ul>
+            <a href="/register" style="display: inline-block; padding: 12px 24px; border: 2px solid #667eea; color: #667eea; border-radius: 50px; text-decoration: none; font-weight: bold;">Get Started</a>
+        </div>
+
+        <div style="flex: 1; min-width: 250px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 20px; padding: 30px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.15); transform: scale(1.02);">
+            <h3>Pro</h3>
+            <p style="font-size: 36px; font-weight: bold; margin: 20px 0;">19€<span style="font-size: 16px;">/mo</span></p>
+            <ul style="list-style: none; text-align: left; margin: 20px 0;">
+                <li>✓ 200 products/month</li>
+                <li>✓ Advanced AI generation</li>
+                <li>✓ CSV export</li>
+                <li>✓ Email support</li>
+            </ul>
+            <a href="/register" style="display: inline-block; padding: 12px 24px; background: white; color: #667eea; border-radius: 50px; text-decoration: none; font-weight: bold;">Choose Pro</a>
+        </div>
+
+        <div style="flex: 1; min-width: 250px; background: white; border-radius: 20px; padding: 30px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+            <h3>Business</h3>
+            <p style="font-size: 36px; font-weight: bold; margin: 20px 0;">49€<span style="font-size: 16px;">/mo</span></p>
+            <ul style="list-style: none; text-align: left; margin: 20px 0; color: #666;">
+                <li>✓ 1000+ products/month</li>
+                <li>✓ Priority processing</li>
+                <li>✓ CSV + API access</li>
+                <li>✓ Priority support</li>
+            </ul>
+            <a href="/register" style="display: inline-block; padding: 12px 24px; border: 2px solid #667eea; color: #667eea; border-radius: 50px; text-decoration: none; font-weight: bold;">Choose Business</a>
+        </div>
+    </div>
+</section>
+
+<!-- CTA SECTION for non-authenticated users -->
+<section style="text-align: center; padding: 60px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 20px; color: white;">
+    <h2 style="margin-bottom: 20px;">Ready to Speed Up Your Store?</h2>
+    <p style="margin-bottom: 30px;">Sign up now and get 10 products for free</p>
+    <a href="/register" style="display: inline-block; background: white; color: #667eea; padding: 15px 30px; border-radius: 50px; text-decoration: none; font-weight: bold; font-size: 18px;">Sign Up →</a>
+</section>
+
+{% endblock %}

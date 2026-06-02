@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>⚙️ Settings</h1>
+    <p>Configure your product generation preferences</p>
+    
+    <!-- Кнопка перехода к Fields & Prompts -->
+    <div style="margin-bottom: 25px; padding: 15px; background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%); border-radius: 15px; border: 1px solid #667eea30;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong style="font-size: 16px;">📋 Fields & Prompts</strong>
+                <p style="margin: 5px 0 0 0; font-size: 13px; color: #666;">Manage CSV columns and AI instructions for each field</p>
+            </div>
+            <a href="/field-settings" class="btn" style="background: #667eea; color: white; text-decoration: none; padding: 8px 20px; border-radius: 25px;">Configure →</a>
+        </div>
+    </div>
+    
+    <div id="alert" style="display:none; padding:12px; border-radius:8px; margin-bottom:20px;"></div>
+    
+    <form id="settingsForm">
+        <div style="margin-bottom:20px;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">🌐 Language</label>
+            <select name="language" id="language" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+                <option value="et">Eesti</option>
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+            </select>
+        </div>
+
+
+        <div style="margin-bottom:20px;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">💰 Markup Percentage (%)</label>
+            <div style="display:flex; gap:15px; align-items:center;">
+                <input type="range" id="markup_slider" min="0" max="500" step="5" value="0" style="flex:1;">
+                <input type="number" id="markup_percent" min="0" max="500" step="5" value="0" style="width:80px; padding:10px; border:2px solid #e0e0e0; border-radius:10px;">
+            </div>
+        </div>
+
+        <div style="margin-bottom:20px;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">🏷️ Default Categories (one per line, use > for hierarchy)</label>
+            <textarea id="default_categories" rows="5" style="width:100%; padding:10px; border:2px solid #e0e0e0; border-radius:10px; font-family:monospace;"></textarea>
+            <div style="font-size:12px; color:#666; margin-top:5px;">Example: Home & Office > Home Care > Shopping Bags</div>
+        </div>
+
+        <button type="submit">💾 Save Settings</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const slider = document.getElementById('markup_slider');
+    const number = document.getElementById('markup_percent');
+    
+    slider.addEventListener('input', function() { number.value = this.value; });
+    number.addEventListener('input', function() { slider.value = this.value; });
+
+    // Load current settings
+    fetch('/api/settings')
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('language').value = data.language || 'et';
+            document.getElementById('markup_slider').value = data.markup_percent || 0;
+            document.getElementById('markup_percent').value = data.markup_percent || 0;
+            document.getElementById('default_categories').value = data.default_categories || '';
+        })
+        .catch(err => console.error('Error loading settings:', err));
+
+    // Save settings
+    document.getElementById('settingsForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const data = {
+            language: document.getElementById('language').value,
+            markup_percent: parseInt(document.getElementById('markup_percent').value),
+            default_categories: document.getElementById('default_categories').value
+        };
+        
+        fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(res => res.json())
+        .then(data => {
+            const alert = document.getElementById('alert');
+            alert.style.display = 'block';
+            alert.style.background = '#d4edda';
+            alert.style.color = '#155724';
+            alert.style.border = '1px solid #c3e6cb';
+            alert.innerText = data.message || 'Settings saved!';
+            
+            // Redirect to form after 1.5 seconds
+            setTimeout(() => {
+                window.location.href = '/form';
+            }, 1500);
+        })
+        .catch(err => {
+            console.error('Error saving settings:', err);
+            const alert = document.getElementById('alert');
+            alert.style.display = 'block';
+            alert.style.background = '#f8d7da';
+            alert.style.color = '#721c24';
+            alert.style.border = '1px solid #f5c6cb';
+            alert.innerText = 'Error saving settings';
+            setTimeout(() => alert.style.display = 'none', 3000);
+        });
+    });
+</script>
+{% endblock %}
